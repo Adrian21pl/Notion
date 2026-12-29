@@ -1,0 +1,371 @@
+
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Visual Timer</title>
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #ffffff;
+  color: #30343b;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.timer {
+  width: 100%;
+  max-width: 360px;
+  padding: 28px 24px;
+  text-align: center;
+}
+
+.heading {
+  font-size: 13px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #9299a3;
+  margin-bottom: 25px;
+  font-weight: 600;
+}
+
+.clock {
+  width: 240px;
+  height: 240px;
+  position: relative;
+  margin: 0 auto 28px;
+}
+
+svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.track {
+  fill: none;
+  stroke: #edf0f2;
+  stroke-width: 8;
+}
+
+.progress {
+  fill: none;
+  stroke: #729b8a;
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-dasharray: 565.49;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.3s linear,
+              stroke 0.3s;
+}
+
+.center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.time {
+  font-size: 49px;
+  font-weight: 400;
+  letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.status {
+  margin-top: 7px;
+  font-size: 12px;
+  color: #a0a5ac;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.presets {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 19px;
+  flex-wrap: wrap;
+}
+
+button {
+  cursor: pointer;
+  font-family: inherit;
+  border: none;
+  transition: all 0.2s;
+}
+
+.preset {
+  background: #f3f5f4;
+  color: #626c67;
+  padding: 9px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+.preset:hover, .preset.active {
+  background: #e2ece7;
+  color: #547866;
+}
+
+.custom {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 22px;
+  font-size: 12px;
+  color: #9299a3;
+}
+
+.custom input {
+  width: 54px;
+  padding: 7px;
+  border: 1px solid #e5e8e6;
+  border-radius: 7px;
+  text-align: center;
+  font-size: 14px;
+  color: #30343b;
+  outline: none;
+}
+
+.custom input:focus {
+  border-color: #729b8a;
+}
+
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.main-btn {
+  background: #729b8a;
+  color: white;
+  padding: 13px 35px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 125px;
+}
+
+.main-btn:hover { background: #608674; }
+
+.reset-btn {
+  background: #f1f3f2;
+  color: #68716c;
+  padding: 13px 19px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.reset-btn:hover { background: #e5e9e7; }
+
+.footer {
+  margin-top: 24px;
+  font-size: 11px;
+  color: #b0b5b2;
+  letter-spacing: 0.3px;
+}
+
+@media (max-width: 350px) {
+  .clock { width: 210px; height: 210px; }
+  .time { font-size: 42px; }
+}
+</style>
+</head>
+<body>
+
+<div class="timer">
+  <div class="heading">Visual Timer</div>
+
+  <div class="clock">
+    <svg viewBox="0 0 200 200">
+      <circle class="track" cx="100" cy="100" r="90"/>
+      <circle class="progress" id="progress"
+        cx="100" cy="100" r="90"/>
+    </svg>
+    <div class="center">
+      <div class="time" id="time">25:00</div>
+      <div class="status" id="status">Ready</div>
+    </div>
+  </div>
+
+  <div class="presets">
+    <button class="preset" data-min="5">5 min</button>
+    <button class="preset" data-min="15">15 min</button>
+    <button class="preset active" data-min="25">25 min</button>
+    <button class="preset" data-min="45">45 min</button>
+  </div>
+
+  <div class="custom">
+    <span>Custom time:</span>
+    <input type="number" id="minutes"
+      min="1" max="180" value="25">
+    <span>min</span>
+  </div>
+
+  <div class="controls">
+    <button class="main-btn" id="start">Start</button>
+    <button class="reset-btn" id="reset">Reset</button>
+  </div>
+
+  <div class="footer">TAKE YOUR TIME · FOCUS ON ONE THING</div>
+</div>
+
+<script>
+const timeDisplay = document.getElementById("time");
+const statusDisplay = document.getElementById("status");
+const progress = document.getElementById("progress");
+const startBtn = document.getElementById("start");
+const resetBtn = document.getElementById("reset");
+const minutesInput = document.getElementById("minutes");
+const presets = document.querySelectorAll(".preset");
+
+const circumference = 2 * Math.PI * 90;
+
+let duration = 25 * 60;
+let remaining = duration;
+let running = false;
+let interval = null;
+let endTime = null;
+
+function updateDisplay() {
+  const mins = Math.floor(remaining / 60);
+  const secs = remaining % 60;
+
+  timeDisplay.textContent =
+    String(mins).padStart(2, "0") + ":" +
+    String(secs).padStart(2, "0");
+
+  const fraction = remaining / duration;
+  progress.style.strokeDashoffset =
+    circumference * (1 - fraction);
+
+  if (remaining === 0) {
+    progress.style.stroke = "#c98d80";
+  } else {
+    progress.style.stroke = "#729b8a";
+  }
+}
+
+function stopTimer() {
+  clearInterval(interval);
+  interval = null;
+  running = false;
+  startBtn.textContent = "Start";
+}
+
+function playSound() {
+  try {
+    const AudioContext =
+      window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioContext();
+
+    [0, 0.3].forEach(delay => {
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+
+      oscillator.frequency.value = 660;
+      gain.gain.value = 0.12;
+
+      oscillator.start(ctx.currentTime + delay);
+      oscillator.stop(ctx.currentTime + delay + 0.18);
+    });
+  } catch (e) {}
+}
+
+function tick() {
+  remaining = Math.max(
+    0,
+    Math.ceil((endTime - Date.now()) / 1000)
+  );
+
+  updateDisplay();
+
+  if (remaining <= 0) {
+    stopTimer();
+    statusDisplay.textContent = "Completed!";
+    playSound();
+  }
+}
+
+function startTimer() {
+  if (running) {
+    stopTimer();
+    statusDisplay.textContent = "Paused";
+    return;
+  }
+
+  if (remaining <= 0) {
+    remaining = duration;
+  }
+
+  running = true;
+  endTime = Date.now() + remaining * 1000;
+  startBtn.textContent = "Pause";
+  statusDisplay.textContent = "Focusing";
+
+  tick();
+  interval = setInterval(tick, 200);
+}
+
+function resetTimer() {
+  stopTimer();
+  remaining = duration;
+  statusDisplay.textContent = "Ready";
+  updateDisplay();
+}
+
+function setDuration(mins) {
+  if (!Number.isFinite(mins) || mins < 1 || mins > 180) {
+    return;
+  }
+
+  duration = mins * 60;
+  remaining = duration;
+
+  stopTimer();
+  statusDisplay.textContent = "Ready";
+  minutesInput.value = mins;
+
+  presets.forEach(btn => {
+    btn.classList.toggle(
+      "active",
+      Number(btn.dataset.min) === mins
+    );
+  });
+
+  updateDisplay();
+}
+
+startBtn.addEventListener("click", startTimer);
+resetBtn.addEventListener("click", resetTimer);
+
+presets.forEach(btn => {
+  btn.addEventListener("click", () => {
+    setDuration(Number(btn.dataset.min));
+  });
+});
+
+minutesInput.addEventListener("change", () => {
+  setDuration(Number(minutesInput.value));
+});
+
+updateDisplay();
+</script>
+
+</body>
+</html>
